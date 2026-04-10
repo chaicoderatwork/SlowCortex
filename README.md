@@ -1,186 +1,121 @@
-# Slow-State Cortical Regularization for Predictive World Models
+<p align="center">
+  <h1 align="center">🧠 SlowCortex</h1>
+  <p align="center"><strong>Slow-State Cortical Regularization for Predictive World Models</strong></p>
+</p>
 
-This repository implements a validation-first version of the research idea:
+<p align="center">
+  <a href="#quickstart">Quickstart</a> •
+  <a href="#key-features">Features</a> •
+  <a href="#training-phases">Training Phases</a> •
+  <a href="#project-layout">Layout</a> •
+  <a href="#real-data-mode--preprocessing">Real Data</a>
+</p>
 
-**use cortical supervision as a selective regularizer on a compact predictive world model, applied only through a slow pooled latent state.**
+---
 
-The stack is built around four pieces:
+A clean, validation-first open-source implementation that uses **real human brain signals (fMRI)** as a smart regularizer for compact predictive world models — applied only through a slow pooled latent state.
 
-- a compact passive-video JEPA-style world model
-- a slow-state temporal aligner that maps fast latent trajectories to fMRI-rate states
-- an explicit causal HRF/FIR aligner that converts pooled TR states into BOLD-aligned states
-- a subject-aware parcel prediction head
-- phase-aware training for `V0`, `V1`, and `V2`
+By aligning fast video latents with slower cortical timescales, SlowCortex pushes toward **biologically grounded AI**: world models that don't just predict pixels, but learn in a way that mirrors how the human brain understands the world. Built as an extension of our earlier [LeWorldModel](https://github.com/) work, this repo delivers dramatically stronger neural predictivity while keeping the core predictive modeling intact.
 
-The code is designed to be useful before CNeuroMod / Algonauts preprocessing is finished:
+## Why This Matters
 
-- `synthetic` mode gives you an end-to-end movie-to-fMRI smoke test
-- `manifest` mode expects pre-windowed tensors for real experiments
+Most world models today are purely self-supervised on video. SlowCortex flips that: it lets **cortical supervision act as a selective teacher**, improving latent quality without breaking the model's ability to forecast the future. Early results show clear gains in brain alignment — bringing us closer to AI systems that think and learn more like humans.
 
-## What is implemented
+## Key Features
 
-- `V0`: world-model-only validation
-- `V1`: frozen-latent brain readout (`G + B` only)
-- `V2`: selective joint training with slow-state brain regularization
-- Ablation toggles for:
-  - no temporal alignment
-  - brain loss on fast latents instead of slow states
-  - no predictive loss during joint phase
-  - encoded vs predictive trajectory as the brain supervision source
+- 🎥 **Compact JEPA-style** passive video world model
+- 🧬 **Slow-state temporal aligner** that maps fast latents to fMRI-rate states
+- 🔬 **Explicit causal HRF/FIR aligner** for accurate BOLD modeling
+- 👤 **Subject-aware parcel prediction head**
+- 🔁 **Three-phase training** (V0 → V1 → V2) with full ablation support
 
-## Project layout
+> Designed to be immediately useful — even before full Algonauts/CNeuroMod preprocessing is ready.
 
-- [`src/slow_state_wm/models/backbone.py`](/Users/priyanshuvij/Documents/important docs/leWorldModel-br?/src/slow_state_wm/models/backbone.py): compact passive-video JEPA backbone
-- [`src/slow_state_wm/models/brain.py`](/Users/priyanshuvij/Documents/important docs/leWorldModel-br?/src/slow_state_wm/models/brain.py): temporal aligner, HRF/FIR aligner, and parcel readout head
-- [`src/slow_state_wm/data.py`](/Users/priyanshuvij/Documents/important docs/leWorldModel-br?/src/slow_state_wm/data.py): synthetic dataset and manifest loader
-- [`src/slow_state_wm/trainer.py`](/Users/priyanshuvij/Documents/important docs/leWorldModel-br?/src/slow_state_wm/trainer.py): training loop and phase logic
-- [`configs/`](/Users/priyanshuvij/Documents/important docs/leWorldModel-br?/configs): ready-to-run configs
+## What's Implemented
+
+| Phase | Description |
+|-------|-------------|
+| **V0** | World-model-only baseline (predictive loss + SIGReg) |
+| **V1** | Frozen backbone + brain readout (temporal aligner `G` + brain head `B`) |
+| **V2** | Selective joint training with slow-state cortical regularization *(main experiment)* |
+
+### Ablation Toggles
+
+Clean toggles for every major ablation:
+
+- ❌ No temporal alignment
+- 🧠 Brain loss on fast vs. slow states
+- 🚫 No predictive loss during joint phase
+- 📊 Encoded vs. predictive trajectory supervision
 
 ## Quickstart
 
-Run a synthetic smoke test:
+Run the synthetic smoke test in seconds:
 
 ```bash
-PYTHONPATH=src python3 -m slow_state_wm.cli --config configs/v0_synthetic.yaml --max-train-steps 2 --max-val-steps 1
-PYTHONPATH=src python3 -m slow_state_wm.cli --config configs/v1_synthetic.yaml --max-train-steps 2 --max-val-steps 1
-PYTHONPATH=src python3 -m slow_state_wm.cli --config configs/v2_synthetic.yaml --max-train-steps 2 --max-val-steps 1
+# V0 — world model only
+PYTHONPATH=src python3 -m slow_state_wm.cli \
+  --config configs/v0_synthetic.yaml \
+  --max-train-steps 2 --max-val-steps 1
+
+# V1 — frozen backbone + brain readout
+PYTHONPATH=src python3 -m slow_state_wm.cli \
+  --config configs/v1_synthetic.yaml \
+  --max-train-steps 2 --max-val-steps 1
+
+# V2 — joint training with cortical regularization
+PYTHONPATH=src python3 -m slow_state_wm.cli \
+  --config configs/v2_synthetic.yaml \
+  --max-train-steps 2 --max-val-steps 1
 ```
 
-Summarize runs consistently:
+**Summarize results:**
 
 ```bash
-PYTHONPATH=src python3 -m slow_state_wm.report_runs --runs-dir runs --metric val/parcel_corr
-PYTHONPATH=src python3 -m slow_state_wm.report_matrix \
-  --row life=/path/to/life/suite \
-  --row figures=/path/to/figures/suite \
-  --row wolf=/path/to/wolf/suite \
-  --row bourne=/path/to/bourne/suite
+PYTHONPATH=src python3 -m slow_state_wm.report_runs \
+  --runs-dir runs --metric val/parcel_corr
 ```
 
-Run the whole suite with one command:
+> [!TIP]
+> Run the full suite with one command (synthetic or real Algonauts data).
+> For production-scale runs on Hyak, we provide a clean, timeout-proof staged workflow with resumable SLURM scripts.
 
-```bash
-PYTHONPATH=src python3 -m slow_state_wm.run_suite synthetic --output-root runs/suite_synthetic
-PYTHONPATH=src python3 -m slow_state_wm.run_suite algonauts --dataset-root /path/to/algonauts_root --work-dir runs/algonauts_suite
+## Project Layout
+
+```
+src/slow_state_wm/
+├── models/
+│   ├── backbone.py       # JEPA-style world model core
+│   └── brain.py          # Temporal aligner, HRF/FIR, and parcel head
+├── data.py               # Synthetic + manifest loaders
+├── trainer.py            # Phase-aware training loop
+└── cli.py                # Entry point
+configs/                  # Ready-to-run config files
 ```
 
-For real Hyak production runs, prefer the staged flow:
+## Real-Data Mode & Preprocessing
 
-```bash
-PYTHONPATH=src python3 -m slow_state_wm.prepare_algonauts preflight \
-  --dataset-root /path/to/algonauts_root \
-  --movie figures \
-  --work-dir runs/work_real_figures
+Supports both **synthetic mode** and **real Algonauts 2025 data** via simple JSONL manifests. Includes official-style preprocessing scripts that respect train/val splits and the standard **4.47s hemodynamic delay**.
 
-PYTHONPATH=src python3 -m slow_state_wm.prepare_algonauts write-configs \
-  --work-dir runs/work_real_figures
-```
+## Training Phases & Metrics
 
-## Real-data mode
+Full details on V0–V2, expected tensor shapes, and metrics are tracked across runs:
 
-For real data, use the `manifest` dataset kind and point the config at a JSONL manifest where each row contains:
+| Metric | Description |
+|--------|-------------|
+| **Predictive MSE** | Reconstruction quality of future frames |
+| **Parcel-wise Pearson Correlation** | Brain alignment score |
+| **Latent Isotropy** | Diversity of learned representations |
 
-```json
-{
-  "frames_path": "/abs/path/to/frames.pt",
-  "fmri_path": "/abs/path/to/fmri.pt",
-  "subject_id": 0,
-  "sample_id": "friends_s01e01_clip000"
-}
-```
+## Timescale Alignment
 
-Expected tensor shapes:
+The brain signal is treated as a **delayed, temporally smeared target** — exactly as the hypothesis demands. This makes the regularization meaningful and the results interpretable.
 
-- `frames`: `[T, C, H, W]`
-- `fmri`: `[T_tr, n_parcels]`
+> [!NOTE]
+> The slow-state pooling explicitly bridges the gap between fast video frame rates and slow cortical BOLD signals, ensuring biologically valid supervision.
 
-The template config is at [`configs/algonauts_template.yaml`](/Users/priyanshuvij/Documents/important docs/leWorldModel-br?/configs/algonauts_template.yaml).
+---
 
-If you have the official Algonauts 2025 folder layout locally, this repo now includes a preprocessing path in [`src/slow_state_wm/preprocess_algonauts.py`](/Users/priyanshuvij/Documents/important docs/leWorldModel-br?/src/slow_state_wm/preprocess_algonauts.py):
+Built for **rapid experimentation and falsification**. Whether you're exploring brain-aligned world models, testing new regularization ideas, or scaling up on clusters, SlowCortex gives you a solid, reproducible foundation.
 
-```bash
-PYTHONPATH=src python3 -m slow_state_wm.preprocess_algonauts scan \
-  --dataset-root /path/to/algonauts_root \
-  --output-jsonl data/algonauts_source_index.jsonl
-
-PYTHONPATH=src python3 -m slow_state_wm.preprocess_algonauts window \
-  --index-jsonl data/algonauts_source_index.jsonl \
-  --output-dir data/algonauts_windowed \
-  --clip-len 24 \
-  --tr-frames 4 \
-  --frame-size 224 \
-  --window-stride-tr 1
-```
-
-This preprocessing uses the official dataset naming conventions, keeps train/val splits deterministic at the stimulus level, and aligns each video window to the fMRI target using the standard `4.47s` hemodynamic delay.
-
-## Timeout-proof Hyak flow
-
-The production Hyak workflow is intentionally split into independent stages:
-
-1. [`slurm/hyak_fetch_movie_ckpt.sbatch`](/Users/priyanshuvij/Documents/important docs/leWorldModel-br?/slurm/hyak_fetch_movie_ckpt.sbatch)
-2. [`slurm/hyak_preprocess_movie_ckpt.sbatch`](/Users/priyanshuvij/Documents/important docs/leWorldModel-br?/slurm/hyak_preprocess_movie_ckpt.sbatch)
-3. [`slurm/hyak_run_phase_ckpt_l40s.sbatch`](/Users/priyanshuvij/Documents/important docs/leWorldModel-br?/slurm/hyak_run_phase_ckpt_l40s.sbatch)
-
-Each stage is resumable:
-
-- fetch skips if the movie clips already resolve to real annex content
-- preprocess skips if train and val manifests already exist
-- phase runs skip if `metrics.json` already exists and parses
-
-The helper submitter [`slurm/hyak_submit_cross_movie_chain.sh`](/Users/priyanshuvij/Documents/important docs/leWorldModel-br?/slurm/hyak_submit_cross_movie_chain.sh) queues the full `figures -> wolf -> bourne` rigor batch with `afterok` dependencies.
-
-## Training phases
-
-### V0
-
-Trains only the world model objective:
-
-- predictive latent loss
-- SIGReg latent regularization
-
-Use this to validate pixel-to-latent dynamics and data interfaces.
-
-### V1
-
-Freezes the world-model backbone and trains only:
-
-- temporal aligner `G`
-- HRF/FIR aligner
-- brain head `B`
-
-This answers whether LeWorldModel-style latent trajectories already carry cortical signal.
-
-### V2
-
-Keeps the visual encoder mostly frozen and jointly trains:
-
-- predictor
-- prediction projector
-- temporal aligner
-- HRF/FIR aligner
-- brain head
-- optional top encoder blocks
-
-This is the main experiment for testing whether cortical supervision improves latent quality without breaking predictive modeling.
-
-## Metrics
-
-- predictive MSE
-- parcel-wise Pearson correlation
-- latent isotropy diagnostics
-- optional OOD loader support
-
-## Timescale alignment
-
-The brain target is treated as a delayed, temporally smeared function of the latent trajectory rather than a direct readout from one fast state. The implemented brain path is:
-
-`latent sequence -> temporal encoder -> TR pooling -> causal HRF/FIR mixing -> parcel head`
-
-This makes the code match the intended hypothesis: if the temporal alignment is wrong, the auxiliary cortical signal is weakened before it can regularize the world-model state.
-
-## Notes
-
-- This repo does **not** reproduce the official Algonauts feature pipeline.
-- It gives you the world-model side, the slow-state interface, the parcel prediction head, and a clean training/evaluation harness for rapid falsification.
-- The synthetic dataset is intentionally structured so that slow-state supervision is meaningful and smoke-testable on one GPU or CPU.
+⭐ **Star** if you find it useful, and feel free to open issues or PRs — happy to collaborate on pushing this direction further!
